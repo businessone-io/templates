@@ -11,7 +11,6 @@
          },
          "customizing": [
              { "id": "GENERAL", "name": { "de": "Allgemein", "en": "General" }, "type": "info", "components": [ 
-                  { "id": "INFO", "name": { "de": "test", "en": "test en" } , "type": "info" },
                   { "id": "G-01", "name": { "de": "Umsatzsteuerkategorie Code", "en": "Tax category code" } , "default": '$lookup({"A1": "S","A2": "S","A10": "E","A71": "AE","A7": "K","A0": "G","A3": "G"},Code)'},
                   { "id": "G-02", "name": { "de": "Umsatzsteuerkategorie Ausnahme Text", "en": "Tax exemption reason text" } , "default": '$lookup({"A10": "Umsatz nicht steuerbar","A71": "Reverse Charge","A7": "steuerfreie innergemeinschaftliche Lieferung","A0": "steuerfreie innergemeinschaftliche Lieferung","A3": "steuerfreie innergemeinschaftliche Lieferung"},Code)'},
                   { "id": "G-03", "name": { "de": "Umsatzsteuerkategorie Ausnahme Code", "en": "Tax exemption reason code" } , "default": '$lookup({},Code)' },
@@ -19,7 +18,7 @@
                 ]
              },
              { "id": "BT-1", "name": { "de": "Rechnungsnummer", "en": "invoice number" } , "default": "Document.DocNum" },
-             { "id": "BT-2", "name": { "de": "Rechnungsdatum", "en": "invoice date" } , "default": "Document.DocDate" },
+             { "id": "BT-2", "name": { "de": "Rechnungsdatum", "en": "invoice date" } , "default": "Document.TaxDate" },
              { "id": "BT-3", "name": { "de": "Rechnungstyp", "en": "invoice type" } , "default": "Document.DocObjectCode = 'oCreditNotes' ? '381' : '380'" },
              { "id": "BT-5", "name": { "de": "Rechnunsgwährung", "en": "invoice currency" } , "default": "Document.DocCurrency" },
              { "id": "BT-6", "name": { "de": "Umsatzsteuerabrechnungswährung", "en": "VAT accounting currency" } , "default": "Document.DocCurrency != Company.LocalCurrency ? Company.LocalCurrency" },
@@ -171,6 +170,14 @@
                  { "id": "BT-105", "name": { "de": "Zuschlag - Grund (Code)", "en": "charge reason code"}, "default": "'FC'" }
                  ]
              },
+             { "id": "BG-24", "name": { "de": "Zusätzliche unterstützende Dokumente", "en": "Additional supporting documents" }, "type": "info", "components": [
+                    /* Opt-in: empty by default so no supporting documents are emitted. Set this customizing to "$AvailableSupportingDocuments()" or a filtered expression over it to use Document.Attachment and root PrintDocuments context entries. */
+                    { "id": "BG-24-DOCUMENTS", "name": { "de": "Dokumente", "en": "Documents" }, "default": "" },
+                    { "id": "BT-122", "name": { "de": "Dokumentreferenz", "en": "Supporting document reference" }, "default": "[SupportingDocument.reference, SupportingDocument.id, SupportingDocument.sourceId][0]" },
+                    { "id": "BT-123", "name": { "de": "Dokumentbeschreibung", "en": "Supporting document description" }, "default": "SupportingDocument.description" },
+                    { "id": "BT-124", "name": { "de": "Externe Dokumentposition", "en": "External document location" }, "default": "$SupportingDocumentLocation(SupportingDocument)" }
+                 ]
+             },
              { "id": "BG-25", "name": { "de": "Rechnungsposition", "en": "Invoice line" }, "type": "info", "components": [
                     
                     { "id": "BG-25-LINES", "name": { "de": "Positionen", "en": "Lines"}, "default": "Document.DocumentLines[ TreeType != 'iIngredient' ]^(VisualOrder)" },
@@ -201,7 +208,7 @@
              },
              { "id": "BG-31", "name": { "de": "Artikel", "en": "Item information" }, "type": "info", "components": [
                     { "id": "BT-153", "name": { "de": "Artikelname", "en": "Item name"}, "default": "Line.ItemDescription" },
-                    { "id": "BT-154", "name": { "de": "Artikelbeschreibung", "en": "Item description"}, "default": "(Document.LanguageCode = 9 ? [Line.Item.U_Text_VK,Line.Item.U_Text_VK_E, Line.ItemDetails] : [Line.Item.U_Text_VK_E, Line.Item.U_Text_VK,  Line.ItemDetails])[$][0]" },
+                    { "id": "BT-154", "name": { "de": "Artikelbeschreibung", "en": "Item description"}, "default": "(Document.LanguageCode = 9 ? [Line.Item.U_Text_VK,Line.Item.U_Text_VK_E] : [Line.Item.U_Text_VK_E, Line.Item.U_Text_VK])[$][0]" },
                     { "id": "BT-155", "name": { "de": "Verkäufer Artikelnummer", "en": "Item sellers identifier"}, "default": "Line.ItemCode" },
                     { "id": "BT-156", "name": { "de": "Käufer Artikelnummer", "en": "Item buyers identifier"}, "default": "Line.SupplierCatNum" },
                     { "id": "BT-157", "name": { "de": "Standard Artikelnummer", "en": "Item standard identifier"}, "default": "{ 'id': Line.StandardItemIdentificationCode.Code, 'schemeID': Line.StandardItemIdentificationCode.SchemaCode }" },
@@ -268,6 +275,20 @@
 		($sign * $floor($adj + 0.5)) / $factor
 		)
 	};	
+
+    $AllocateByBase := function($items, $amount) {(
+        $totalAmount := $roundHalfUp($amount, 2);
+        $totalBase := $sum($items.DiscountBase);
+        $roundedAllocations := $map($items, function($item) {
+            $totalBase = 0 ? 0 : $roundHalfUp($totalAmount * $item.DiscountBase / $totalBase, 2)
+        });
+        $residual := $roundHalfUp($totalAmount - $sum($roundedAllocations), 2);
+        $lastIndex := $count($items) - 1;
+        $map($items, function($item, $index) {(
+            $allocated := $roundedAllocations[$index] + ($index = $lastIndex ? $residual : 0);
+            $merge([$item, { "AllocatedAmount": $allocated }])
+        )})
+    )};
     
     $CustomizeWithContext := function($BT,$ctx) {(
         $exp := $lookup(Customizing,$BT);
@@ -285,12 +306,94 @@
     $MapUnitOfMeasure := function($unit) {
         $exists($unit) and $unit != null ? $CustomizeWithContext("G-04", { "Code": $unit })
     };
+
+    /* Normalizes the visible attachment file name from an Attachments2 line. */
+    $AttachmentFilename := function($attachmentLine) {(
+        $base := $attachmentLine.FileName;
+        $ext := $attachmentLine.FileExtension;
+        $base and $ext and $ext != "" ? $base & "." & $ext : $base
+    )};
+
+    /* Attachments2 is a container; each line is a separate supporting-document candidate. */
+    $AttachmentSupportingDocuments := function($attachment) {(
+        $attachment.Attachments2_Lines[
+            $exists(AbsoluteEntry) and AbsoluteEntry != null and
+            $exists(LineNum) and LineNum != null
+        ].(
+            $filename := $AttachmentFilename($);
+            $sourceId := $string(AbsoluteEntry) & ":" & $string(LineNum);
+            {
+                "source": "attachment",
+                "sourceId": $sourceId,
+                "entryId": AbsoluteEntry,
+                "lineNum": LineNum,
+                "id": $sourceId,
+                "reference": [$filename, FreeText, $sourceId][0],
+                "description": [FreeText, $filename, $sourceId][0],
+                "filename": $filename,
+                "fileExtension": FileExtension,
+                "sourcePath": SourcePath
+            }
+        )
+    )};
+
+    /* Maps injected PrintDocuments context rows into supporting-document descriptors. */
+    $PrintDocumentSupportingDocument := function($printDocument) {(
+        $id := $printDocument.Id;
+        $reference := [$printDocument.Reference, $id][$][0];
+        $defaultFileName := $printDocument.DefaultFileName;
+        $id ? {
+            "source": "print",
+            "sourceId": [$printDocument.SourceId, $id][$][0],
+            "id": $id,
+            "reference": $reference,
+            "description": [$printDocument.Description, $defaultFileName, $id][$][0],
+            "filename": [$printDocument.Filename, $defaultFileName][0],
+            "mimeCode": [$printDocument.MimeCode, $printDocument.ContentType][0]
+        }
+    )};
+
+    /* Returns the host-side candidates available for BG-24: Document.Attachment plus PrintDocuments. */
+    $AvailableSupportingDocuments := function() {(
+        $attachmentDocuments := Document.Attachment ? $AttachmentSupportingDocuments(Document.Attachment) : [];
+        $printDocuments := PrintDocuments ? PrintDocuments.($PrintDocumentSupportingDocument($)) : [];
+        $append($attachmentDocuments[$], $printDocuments[$])
+    )};
+
+    /* Creates a private host locator for documents that must be embedded after transformation. */
+    $SupportingDocumentPrivateLocator := function($doc) {(
+        $source := [$doc.source, $doc.type][$][0];
+        $sourceId := [$doc.sourceId, $doc.id, $doc.reference][$][0];
+        ($source = "print" and $sourceId) ? "b1-print:" & $string($sourceId) :
+        ($source = "attachment" and $sourceId) ? "b1-attachment:" & $string($sourceId) :
+        ($source = "context" and $sourceId) ? "b1-context:" & $string($sourceId)
+    )};
+
+    /* Returns a real external URL or a private locator resolved by the host before export. */
+    $SupportingDocumentLocation := function($doc) {(
+        [$doc.externalUrl, $doc.url, $doc.locator, $SupportingDocumentPrivateLocator($doc)][$][0]
+    )};
+
+    /* Builds the EN16931 BG-24 model row; unresolved binary documents stay locators only. */
+    $BuildSupportingDocument := function($doc) {(
+        $ctx := $merge([$$, { "SupportingDocument": $doc, "$SupportingDocumentLocation": $SupportingDocumentLocation }]);
+        {
+            /* BT-122 */
+            "SupportingDocumentReference": $CustomizeWithContext("BT-122", $ctx) ~> $Identifier,
+            /* BT-123 */
+            "SupportingDocumentDescription": $CustomizeWithContext("BT-123", $ctx) ~> $T,
+            /* BT-124 */
+            "ExternalDocumentLocation": $CustomizeWithContext("BT-124", $ctx) ~> $T
+        }
+    )};
     
     $hasVATCurrency := Document.DocCurrency != Company.LocalCurrency;
     $DocAmount := function($local,$document) {
         $hasVATCurrency ? $document : $local
     };
-    /* payment terms */
+    /* SAP DocTotal and VatSum are already net of drawn down payments; keep the gross amount and its tax to restore the full invoice total and VAT. */
+    $downPaymentGrossAmount := $DocAmount($sum([Document.DownPaymentsToDraw.GrossAmountToDraw]), $sum([Document.DownPaymentsToDraw.GrossAmountToDrawFC]));
+    $downPaymentTaxAmount := $DocAmount($sum([Document.DownPaymentsToDraw.Tax]), $sum([Document.DownPaymentsToDraw.TaxFC]));
     $PaymentTerms := function($pt) {
     (
         $lines := $pt.CashDiscount.DiscountLines;
@@ -429,6 +532,21 @@
                 "TaxExemptionReasonCode": $TaxExemptionCode([VatGroup][0]), 
                 "TaxExemptionReason": $TaxExemptionText([VatGroup][0])  
             } |  );
+    $documentDiscountAmount := $abs($DocAmount(Document.TotalDiscount, Document.TotalDiscountFC));
+    $documentDiscountLines := $AllocateByBase(
+        Document.DocumentLines^(VisualOrder).{
+            "TaxKey": $TaxCategoryCode(VatGroup) & "#" & $string(TaxPercentagePerRow),
+            "DiscountBase": $hasVATCurrency ? RowTotalFC : LineTotal
+        }[$exists(TaxKey) and $exists(DiscountBase)],
+        $documentDiscountAmount
+    );
+    $taxGroupsLinesAdjusted := $taxGroupsLines.(
+        $group := $;
+        $key := TaxCategoryCode & "#" & $string(Percentage);
+        $merge([$group, {
+            "DocumentAdjustmentAmount": $sum($documentDiscountLines[TaxKey = $key].AllocatedAmount)
+        }])
+    );
     /* VAT groups: charges */    
     $documentCharges := ([(Document.DocumentAdditionalExpenses[ LineTotal > 0]{
          $TaxCategoryCode(VatGroup) & "#" & $string(TaxPercent): 
@@ -735,9 +853,9 @@
         }),
         /* BG-20 */
         "DocumentLevelAllowances": [ 
-            (Document.TotalDiscount > 0) ? $taxGroupsLines.{
+            (Document.TotalDiscount > 0) ? $taxGroupsLinesAdjusted.{
                 /* BT-92 */
-                "DocumentLevelAllowanceAmount": $Amount(DiscountBase *  $$.Document.DiscountPercent / 100),
+                "DocumentLevelAllowanceAmount": $Amount(DocumentAdjustmentAmount),
                 /* BT-93 
                 "DocumentLevelAllowanceBaseAmount": ...*/
                 /* BT-94 
@@ -772,9 +890,9 @@
         ],
         /* BG-21 */
         "DocumentLevelCharges": [ 
-            (Document.TotalDiscount < 0) ? $taxGroupsLines.{
+            (Document.TotalDiscount < 0) ? $taxGroupsLinesAdjusted.{
                 /* BT-99 */
-                "DocumentLevelChargeAmount": $Amount(-DiscountBase *  $$.Document.DiscountPercent / 100),
+                "DocumentLevelChargeAmount": $Amount(DocumentAdjustmentAmount),
                 /* BT-100 
                 "DocumentLevelChargeBaseAmount": ... */
                 /* BT-101 
@@ -814,19 +932,19 @@
             "SumOfInvoiceLineNetAmount": $hasVATCurrency ? $Amount($sum([Document.DocumentLines.RowTotalFC ,Document.DocumentLines.DocumentLineAdditionalExpenses.LineTotalFC]))
                                                          : $Amount($sum([Document.DocumentLines.LineTotal  ,Document.DocumentLines.DocumentLineAdditionalExpenses.LineTotal])),
             /* BT-107 */
-            "SumOfAllowancesOnDocumentLevel": [(Document.TotalDiscount > 0) ? Document.TotalDiscount, $documentAllowances.Total ] ~> $sum ~> $Amount ,
+            "SumOfAllowancesOnDocumentLevel": [(Document.TotalDiscount > 0) ? $taxGroupsLinesAdjusted.DocumentAdjustmentAmount, Document.DocumentAdditionalExpenses[LineTotal < 0].($roundHalfUp($DocAmount(-LineTotal, -LineTotalFC), 2))] ~> $sum ~> $Amount,
             /* BT-108 */
-            "SumOfChargesOnDocumentLevel": [(Document.TotalDiscount < 0) ? -Document.TotalDiscount, $documentCharges.Total ] ~> $sum ~> $Amount ,
+            "SumOfChargesOnDocumentLevel": [(Document.TotalDiscount < 0) ? $taxGroupsLinesAdjusted.DocumentAdjustmentAmount, Document.DocumentAdditionalExpenses[LineTotal > 0].($roundHalfUp($DocAmount(LineTotal, LineTotalFC), 2))] ~> $sum ~> $Amount,
             /* BT-109 */
-            "InvoiceTotalAmountWithoutVAT":  $DocAmount(Document.DocTotal, Document.DocTotalFc) -  $DocAmount(Document.VatSum, Document.VatSumFc) ~> $Amount,
+            "InvoiceTotalAmountWithoutVAT":  ($DocAmount(Document.DocTotal, Document.DocTotalFc) + $downPaymentGrossAmount) -  ($DocAmount(Document.VatSum, Document.VatSumFc) + $downPaymentTaxAmount) ~> $Amount,
             /* BT-110 */ 
-            "InvoiceTotalVATAmount": $DocAmount( Document.VatSum ,Document.VatSumFc) ~> $Amount,
+            "InvoiceTotalVATAmount": $DocAmount( Document.VatSum ,Document.VatSumFc) + $downPaymentTaxAmount ~> $Amount,
             /* BT-111 */ 
-            "InvoiceTotalVATAmountInAccountingCurrency": $hasVATCurrency ? $Amount(Document.VatSum),
+            "InvoiceTotalVATAmountInAccountingCurrency": $hasVATCurrency ? $Amount(Document.VatSum + $sum([Document.DownPaymentsToDraw.Tax])),
             /* BT-112 */ 
-            "InvoiceTotalAmountWithVAT": $DocAmount(Document.DocTotal, Document.DocTotalFc) ~> $Amount,
+            "InvoiceTotalAmountWithVAT": $DocAmount(Document.DocTotal, Document.DocTotalFc) + $downPaymentGrossAmount ~> $Amount,
             /* BT-113 */
-            "PaidAmount": $DocAmount(Document.DownPaymentAmount, Document.DownPaymentAmountFC) ~> $Amount,
+            "PaidAmount": $downPaymentGrossAmount ~> $Amount,
             /* BT-114 */
             "RoundingAmount": $DocAmount(Document.RoundingDiffAmount, Document.RoundingDiffAmountFC) ~> $Amount,
             /* BT-115 */
@@ -836,13 +954,13 @@
         /* BG-23 */
         "VATBreakdown": $vatGroupKeys.(
             $key:= $;
-            $lineGroup := $taxGroupsLines[ TaxCategoryCode & "#" & $string(Percentage) = $key ];
+            $lineGroup := $taxGroupsLinesAdjusted[ TaxCategoryCode & "#" & $string(Percentage) = $key ];
             $charges :=  $documentCharges[ TaxCategoryCode & "#" & $string(Percentage) = $key ];
             $allowances :=  $documentAllowances[ TaxCategoryCode & "#" & $string(Percentage) = $key ];
             $group := [ $lineGroup, $charges, $allowances ][0];
         {
             /* BT-116 */
-            "VATCategoryTaxableAmount": $Amount( $sum([$charges.Total, -$allowances.Total, $lineGroup.Total -  $roundHalfUp($lineGroup.Total*$$.Document.DiscountPercent/100, 2)]) ),
+            "VATCategoryTaxableAmount": $Amount( $sum([$charges.Total, -$allowances.Total, $lineGroup.Total - ($$.Document.TotalDiscount < 0 ? -1 : 1) * $lineGroup.DocumentAdjustmentAmount]) ),
             /* BT-117 */
             "VATCategoryTaxAmount": $Amount( $sum([ $lineGroup.TaxTotal , $charges.TaxTotal, -$allowances.TaxTotal ])),
             /* BT-118 */
@@ -856,16 +974,7 @@
         })[],
         /* BG-24 */
         "AdditionalSupportingDocuments": [
-            /*{*/
-                /* BT-122
-                "SupportingDocumentReference": ... */
-                /* BT-123
-                "SupportingDocumentDescription": ... */
-                /* BT-124
-                "ExternalDocumentLocation": ... */
-                /* BT-125
-                "AttachedDocument": ... */
-            /*}*/
+            $Customize("BG-24-DOCUMENTS").($BuildSupportingDocument($))
         ],
         /* BG-25 */
         "InvoiceLines": [$DocumentLines.(
@@ -931,9 +1040,9 @@
                 /* BT-146 */
                 "ItemNetPrice": $hasVATCurrency ? $Price($MinPriceDigits(RowTotalFC,Quantity = 0 ? 1 : Quantity)) : $Price($MinPriceDigits(LineTotal,Quantity = 0 ? 1 : Quantity)),
                 /* BT-147 */
-                "ItemPriceDiscount": $hasVATCurrency ? $Price($round( UnitPrice * $$.Document.DocRate - $MinPriceDigits(RowTotalFC,Quantity = 0 ? 1 : Quantity), 6)) : $Price($round( UnitPrice - $MinPriceDigits(LineTotal,Quantity = 0 ? 1 : Quantity), 6)),
+                "ItemPriceDiscount": $hasVATCurrency ? $Price($round(UnitPrice - $MinPriceDigits(RowTotalFC,Quantity = 0 ? 1 : Quantity), 6)) : $Price($round(UnitPrice - $MinPriceDigits(LineTotal,Quantity = 0 ? 1 : Quantity), 6)),
                 /* BT-148 */
-                "ItemGrossPrice": $hasVATCurrency ? $Price(UnitPrice * $$.Document.DocRate) : $Price(UnitPrice),
+                "ItemGrossPrice": $Price(UnitPrice),
                 /* BT-149 */
                 "ItemPriceBaseQuantity": UnitsOfMeasurment != 0 ? $Quantity(UnitsOfMeasurment)
                 /* BT-150 
