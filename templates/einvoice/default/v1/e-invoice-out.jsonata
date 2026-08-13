@@ -68,7 +68,7 @@
                     ] 
              },
              { "id": "BG-7", "name": { "de": "Käufer", "en": "Buyer" }, "type": "info", "components": [ 
-                    { "id": "BT-44", "name": { "de": "Name", "en": "Name"}, "default": "Document.CardName" },
+                    { "id": "BT-44", "name": { "de": "Name", "en": "Name"}, "default": "[Document.AddressExtension.U_B1IO_AltNameB ? Document.AddressExtension.U_B1IO_AltNameB , Document.CardName][0]" },
                     { "id": "BT-45", "name": { "de": "Trading name", "en": "Trading name"}, "default": "BusinessPartner.AliasName" },
                     { "id": "BT-46", "name": { "de": "Käuferkennung", "en": "Buyer identifier"}, "default": "[{ 'id': BusinessPartner.GlobalLocationNumber, 'schemeID': '0088' }, BusinessPartner.EORINumber ? { 'id': 'EORI:' & BusinessPartner.EORINumber } , { 'id': BusinessPartner.CardCode }]" },
                     { "id": "BT-47", "name": { "de": "Buyer legal registration identifier", "en": "Buyer legal registration identifier"} },
@@ -238,6 +238,12 @@
         { "value" : $string($id), "schemeID" : $s }
         )
     };
+    $AsIdentifier := function($identifier) {(
+        $type($identifier) = "object" ? (
+            $Identifier([$identifier.id, $identifier.value][0], [$identifier.schemeID, $identifier.schemeId][0])
+        ) :
+        (($type($identifier) = "string" or $type($identifier) = "number") ? $Identifier($identifier, null))
+    )};
     $Country := function($c) {
         $Code( $$.Countries[ Code = $c ].ISOAlpha2Code )
     };
@@ -660,7 +666,7 @@
             /* BT-28 */
             "SellerTradingName": $Customize("BT-28") ~> $T,
             /* BT-29 */
-            "SellerIdentifier": [$Customize("BT-29").($Identifier(id , schemeID))],
+            "SellerIdentifier": [$Customize("BT-29").($AsIdentifier($))[$exists(value)]],
             /* BT-30 */
             "SellerLegalRegistrationIdentifier": $Customize("BT-30") ~> $Identifier,
             /* BT-31 */
@@ -670,7 +676,7 @@
             /* BT-33 */
             "SellerAdditionalLegalInformation":$Customize("BT-33") ~> $Identifier,
             /* BT-34 */
-            "SellerElectronicAddress": $Customize("BT-34").($Identifier(id , schemeID)),
+            "SellerElectronicAddress": $Customize("BT-34").($AsIdentifier($)),
             /* BG-5 */
             "SellerPostalAddress": {
                 /* BT-35 */
@@ -705,13 +711,13 @@
             /* BT-45 */
             "BuyerTradingName": $Customize("BT-45") ~> $T,
             /* BT-46 */
-            "BuyerIdentifier": [$Customize("BT-46").($Identifier(id , schemeID))][0],
+            "BuyerIdentifier": [$Customize("BT-46").($AsIdentifier($))[$exists(value)]][0],
             /* BT-47 */
             "BuyerLegalRegistrationIdentifier": $Customize("BT-47") ~> $T,
             /* BT-48 */
             "BuyerVATIdentifier": $Customize("BT-48") ~> $Identifier,
             /* BT-49 */
-            "BuyerElectronicAddress": $Customize("BT-49").($Identifier(id , schemeID)),
+            "BuyerElectronicAddress": $Customize("BT-49").($AsIdentifier($)),
             /* BG-8 */
             "BuyerPostalAddress": {
                 /* BT-50 */
@@ -777,7 +783,7 @@
             /* BT-70 */
             "DeliverToPartyName": $Customize("BT-70") ~> $T,
             /* BT-71 */
-            "DeliverToLocationIdentifier": $Customize("BT-71").($Identifier(id , schemeID)),
+            "DeliverToLocationIdentifier": $Customize("BT-71").($AsIdentifier($)),
             /* BT-72 */
             "ActualDeliveryDate": $Customize("BT-72") ~> $Date,
             /* BG-14 */
@@ -986,7 +992,7 @@
             /* BT-127 */
             "InvoiceLineNote": $CustomizeWithContext("BT-127", $ctx) ~> $T,
             /* BT-128 */
-            "InvoiceLineObjectIdentifier": $CustomizeWithContext("BT-128", $ctx).($Identifier(id , schemeID)),
+            "InvoiceLineObjectIdentifier": $CustomizeWithContext("BT-128", $ctx).($AsIdentifier($)),
             /* BT-129 */
             "InvoicedQuantity": $CustomizeWithContext("BT-129" ,$ctx) ~> $Quantity,
             /* BT-130 */
@@ -1066,9 +1072,9 @@
                 /* BT-156 */
                 "ItemBuyersIdentifier": $CustomizeWithContext("BT-156", $ctx) ~> $Identifier,
                 /* BT-157 */
-                "ItemStandardIdentifier": $CustomizeWithContext("BT-157", $ctx).($Identifier(id , schemeID)),
+                "ItemStandardIdentifier": $CustomizeWithContext("BT-157", $ctx).($AsIdentifier($)),
                 /* BT-158 */
-                "ItemClassificationIdentifier": [$CustomizeWithContext("BT-158", $ctx).($Identifier(id , schemeID))],
+                "ItemClassificationIdentifier": [$CustomizeWithContext("BT-158", $ctx).($AsIdentifier($))[$exists(value)]],
                 /* BT-159 */
                 "ItemCountryOfOrigin": $CustomizeWithContext("BT-159", $ctx) ~> $Country,
                 /* BG-32 */
