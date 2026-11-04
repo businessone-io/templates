@@ -1,0 +1,11 @@
+{% render "./partials/salutation.liquid" -%},
+
+anbei erhalten Sie unsere Liefererinnerung {{ Document.DocNum }} vom {{ Document.DocDate | date: "%d.%m.%Y" }}.
+Bitte bestätigen Sie die Liefertermine für die im Anhang aufgeführten offenen Bestellpositionen.
+
+{% for line in Document.DocumentLines %}
+Bestellung {{ line.PODocNum }}{% if line.POLineNum != nil %}, Position {{ line.POLineNum | plus: 1 }}{% endif %}: {{ line.ItemCode }} - {{ line.OpenQuantity }} {{ line.MeasureUnit }}, Lieferdatum {{ line.ShipDate | date: "%d.%m.%Y" }}
+{% endfor %}
+
+Mit freundlichen Grüßen
+{{ Company.CompanyName }}

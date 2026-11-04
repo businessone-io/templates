@@ -1,0 +1,11 @@
+{% render "./partials/salutation.liquid" -%},
+
+Please find attached our delivery reminder {{ Document.DocNum }} dated {{ Document.DocDate | date: "%Y-%m-%d" }}.
+Please confirm the delivery dates for the outstanding purchase-order lines listed in the attachment.
+
+{% for line in Document.DocumentLines %}
+PO {{ line.PODocNum }}{% if line.POLineNum != nil %}, line {{ line.POLineNum | plus: 1 }}{% endif %}: {{ line.ItemCode }} - {{ line.OpenQuantity }} {{ line.MeasureUnit }}, due {{ line.ShipDate | date: "%Y-%m-%d" }}
+{% endfor %}
+
+Kind regards,
+{{ Company.CompanyName }}

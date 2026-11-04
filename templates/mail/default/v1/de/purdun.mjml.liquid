@@ -1,0 +1,35 @@
+<mjml>
+  <mj-head>
+    <mj-attributes>
+      <mj-all font-family="Calibri, sans" />
+    </mj-attributes>
+    <mj-preview>{{ Company.CompanyName | escape }} Liefererinnerung {{ Document.DocNum | escape }}</mj-preview>
+    <mj-title>{{ Company.CompanyName | escape }} Liefererinnerung {{ Document.DocNum | escape }}</mj-title>
+  </mj-head>
+  <mj-body>
+    <mj-section padding-top="50px" padding-bottom="50px">
+      <mj-column>
+        <mj-image width="200px" src="{{ '/tenant/templates/mail/assets/logo.png' | cdn: './../assets/logo.png' }}" />
+      </mj-column>
+    </mj-section>
+    <mj-section background-color="#e7e6e6" padding-top="10px" padding-bottom="10px">
+      <mj-column>
+        <mj-text padding-bottom="0px" font-weight="400" font-size="20px" align="center">LIEFERERINNERUNG</mj-text>
+        <mj-text padding-top="0px" font-weight="400" font-size="20px" align="center">{{ Document.DocNum | escape }}</mj-text>
+        <mj-divider border-width="6px" border-style="solid" border-color="#a6a6a6" />
+        <mj-text>{% render "./partials/salutation.liquid" -%},</mj-text>
+        <mj-text>Anbei erhalten Sie unsere Liefererinnerung {{ Document.DocNum | escape }} vom {{ Document.DocDate | date: "%d.%m.%Y" | escape }}.</mj-text>
+        <mj-text>Bitte bestätigen Sie die Liefertermine für die im Anhang aufgeführten offenen Bestellpositionen.</mj-text>
+        <mj-table>
+          <tr><th>Bestellung / Position</th><th>Artikel</th><th>Offene Menge</th><th>Lieferdatum</th></tr>
+          {% for line in Document.DocumentLines %}
+          <tr><td>{{ line.PODocNum | escape }}{% if line.POLineNum != nil %} / {{ line.POLineNum | plus: 1 | escape }}{% endif %}</td><td>{{ line.ItemCode | escape }}</td><td>{{ line.OpenQuantity | escape }} {{ line.MeasureUnit | escape }}</td><td>{{ line.ShipDate | date: "%d.%m.%Y" | escape }}</td></tr>
+          {% endfor %}
+        </mj-table>
+        <mj-text>Mit freundlichen Grüßen<br />{{ Company.CompanyName | escape }}</mj-text>
+        <mj-divider border-width="6px" border-style="solid" border-color="#a6a6a6" padding-top="30px" />
+        {% render "./partials/footer.mjml.liquid" %}
+      </mj-column>
+    </mj-section>
+  </mj-body>
+</mjml>
