@@ -1,5 +1,14 @@
 # Business One Cloud Mailer Templates
 
+## Outbound e-invoice
+
+The [default outbound template](templates/einvoice/default/v1/e-invoice-out.jsonata)
+uses the first linked sales-order line's nonblank `ExLineNo` for BT-132.
+It falls back to `PoItmNum` on that order line, then to `PoItmNum` on the
+invoice line. If none is set, BT-132 is omitted. `PoNum` is a purchase order
+number, not a line reference. A BT-132 customizing expression can override
+the default.
+
 ## Supplier delivery reminders
 
 Supplier dunning letters (`B1IO_OPURDUN`) use the `purdun.mjml.liquid`,

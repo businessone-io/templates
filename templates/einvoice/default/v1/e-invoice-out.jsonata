@@ -187,7 +187,7 @@
                     { "id": "BT-129", "name": { "de": "Menge", "en": "Invoiced quantity"}, "default": "Document.DocType = 'dDocument_Service' ? 1 : Line.Quantity" },
                     { "id": "BT-130", "name": { "de": "Mengeneineit", "en": "Invoiced quantity unit of measure code"}, "default": "[$MapUnitOfMeasure(Line.MeasureUnit), 'H87'][0]" },
                     { "id": "BT-131", "name": { "de": "Gesamtbetrag der Rechnungsposition", "en": "Invoice line net amount"}, type: "info" },
-                    { "id": "BT-132", "name": { "de": "Bezugsposition in der Bestellung", "en": "Referenced purchase order line reference"}, "default": "Line.BaseDocuments[DocType = '17'][0].ExLineNo" },
+                    { "id": "BT-132", "name": { "de": "Bezugsposition in der Bestellung", "en": "Referenced purchase order line reference"}, "default": "($order := Line.BaseDocuments[DocType = '17'][0]; [$order.ExLineNo[$not($contains($string($), /^\\s*$/))], $order.PoItmNum, Line.PoItmNum][$ != null][0])" },
                     { "id": "BT-133", "name": { "de": "Käufer Buchungsreferenz", "en": "Invoice line Buyer accounting reference"} },
                     { "id": "BG-26", "name": { "de": "Abrechnungszeitraum", "en": "Invoicing period" }, "type": "info", "components": [
                             { "id": "BT-134", "name": { "de": "Anfangsdatum", "en": "Start date"} },
